@@ -1,0 +1,33 @@
+name: Update Lotto 645 results
+on:
+  workflow_dispatch:
+  schedule:
+    # KST Saturday 20:42 / 20:52 and later retries, plus a daily catch-up.
+    - cron: '42,52 11 * * 6'
+    - cron: '7,37 12-14 * * 6'
+    - cron: '17 0 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: lotto-draw-feed
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read and check public draw data
+        run: node update.mjs
+      - name: Save only changed results
+        run: |
+          if ! git diff --quiet -- draws.json; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -- draws.json
+            git commit -m "Update verified Lotto results" -- draws.json
+            git push origin HEAD:main
+          fi
